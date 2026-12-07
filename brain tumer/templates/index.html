@@ -1,0 +1,182 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Brain Tumor Prediction</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: "Segoe UI", Arial, sans-serif;
+            background: linear-gradient(135deg, #080810, #17102b, #0c0a18);
+            color: #f5f3ff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 620px;
+            padding: 45px 30px;
+            text-align: center;
+            background: rgba(25, 19, 43, 0.96);
+            border: 1px solid #7045c5;
+            border-radius: 20px;
+            box-shadow: 0 0 35px rgba(139, 92, 246, 0.2);
+        }
+
+        .icon {
+            font-size: 48px;
+            color: #a78bfa;
+            margin-bottom: 10px;
+        }
+
+        h1 {
+            color: #c4a7ff;
+            font-size: 30px;
+            margin-bottom: 12px;
+        }
+
+        .description {
+            color: #b9b0ce;
+            font-size: 15px;
+            line-height: 1.6;
+            margin-bottom: 25px;
+        }
+
+        input[type="file"] {
+            display: block;
+            width: 100%;
+            padding: 14px;
+            margin: 25px 0;
+            background: #100d20;
+            color: #eee7ff;
+            border: 1px solid #60409b;
+            border-radius: 10px;
+        }
+
+        input[type="submit"] {
+            padding: 13px 42px;
+            background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        input[type="submit"]:hover {
+            background: #a78bfa;
+            color: #160d29;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(139, 92, 246, 0.3);
+        }
+
+        .result {
+            margin-top: 30px;
+            padding: 20px;
+            background: #100d20;
+            border: 1px solid #7045c5;
+            border-radius: 12px;
+        }
+
+        .result h2 {
+            color: #d8b4fe;
+            font-size: 22px;
+            margin: 0;
+            overflow-wrap: anywhere;
+        }
+
+        .confidence {
+            color: #b9b0ce;
+            margin-top: 10px;
+        }
+
+        .footer {
+            margin-top: 25px;
+            color: #807593;
+            font-size: 12px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+
+        <div class="icon">✦</div>
+
+        <h1>Brain Tumor Prediction</h1>
+
+        <p class="description">
+            Upload a brain MRI scan image to get a model prediction.
+        </p>
+
+        <!-- <form action="/predict" method="POST" enctype="multipart/form-data">
+
+            <input type="file" name="file"
+                   accept="image/*" required>
+
+            <input type="submit" value="Predict">
+
+        </form>
+
+        {% if prediction %}
+        <div class="result">
+
+            <h2>Prediction: {{ prediction }}</h2>
+
+            {% if confidence %}
+            <p class="confidence">
+                Confidence: {{ confidence }}%
+            </p>
+            {% endif %}
+
+        </div>
+        {% endif %}
+
+        <div class="footer">
+            AI-Powered Brain MRI Image Classification
+            <br><br>
+            For educational purposes only. Not a medical diagnosis.
+        </div> -->
+
+
+
+<form action="/predict" method="POST" enctype="multipart/form-data">
+
+    <input type="file" name="file" accept="image/*" required>
+
+    <button type="submit">Predict</button>
+
+</form>
+
+{% if prediction %}
+    <h2>Prediction: {{ prediction }}</h2>
+    <h3>Confidence: {{ confidence }}%</h3>
+{% endif %}
+
+{% if error %}
+    <p>{{ error }}</p>
+{% endif %}
+
+    </div>
+
+</body>
+
+</html>
+
+
