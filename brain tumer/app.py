@@ -1,41 +1,52 @@
-import os
-from flask import Flask, render_template, request
-import tensorflow as tf
-import numpy as np
-from PIL import Image
 
 # ==========================================
-# ENVIRONMENT OPTIMIZATION
+# ENVIRONMENT SETTINGS
 # ==========================================
+
+import os
 
 os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
 os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"
 os.environ["OMP_NUM_THREADS"] = "1"
-
+os.environ["TF_NUM_INTRAOP_THREADS"] = "1"
+os.environ["TF_NUM_INTEROP_THREADS"] = "1"
 
 
 # ==========================================
-# FLASK APP
+# IMPORT LIBRARIES
+# ==========================================
+
+from flask import Flask, render_template, request
+import tensorflow as tf
+import numpy as np
+from PIL import Image
+from threading import Lock
+
+
+# ==========================================
+# FLASK APPLICATION
 # ==========================================
 
 app = Flask(__name__)
 
 app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
 
+
 # ==========================================
-# TENSORFLOW CPU OPTIMIZATION
+# TENSORFLOW SETTINGS
 # ==========================================
 
 tf.config.threading.set_intra_op_parallelism_threads(1)
 tf.config.threading.set_inter_op_parallelism_threads(1)
 
+
 # ==========================================
-# LOAD MODEL ONLY ONCE
+# MODEL SETTINGS
 # ==========================================
 
-model = tf.keras.models.load_model(
-    "brain_tumor_model.keras",
-    compile=False
+MODEL_PATH = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    "brain_tumor_model.keras"
 )
 
 class_names = [
@@ -45,24 +56,36 @@ class_names = [
     "Pituitary"
 ]
 
-# ==========================================
-# FAST INFERENCE FUNCTION
-# ==========================================
+# Model will load only when prediction is requested
+model = None
 
-@tf.function(reduce_retracing=True)
-def fast_predict(image):
-    return model(image, training=False)
+model_lock = Lock()
 
 
 # ==========================================
-# MODEL WARM-UP
+# LOAD MODEL
 # ==========================================
 
-dummy_image = tf.zeros((1, 224, 224, 3))
+def load_model():
 
-fast_predict(dummy_image)
+    global model
 
-print("Brain Tumor Model Loaded Successfully!")
+    if model is None:
+
+        with model_lock:
+
+            if model is None:
+
+                print("Loading Brain Tumor Model...")
+
+                model = tf.keras.models.load_model(
+                    MODEL_PATH,
+                    compile=False
+                )
+
+                print("Model Loaded Successfully!")
+
+    return model
 
 
 # ==========================================
@@ -71,6 +94,7 @@ print("Brain Tumor Model Loaded Successfully!")
 
 @app.route("/")
 def home():
+
     return render_template("index.html")
 
 
@@ -81,21 +105,24 @@ def home():
 @app.route("/predict", methods=["POST"])
 def predict():
 
-    if "file" not in request.files:
-        return render_template(
-            "index.html",
-            error="Please upload an image."
-        )
-
-    file = request.files["file"]
-
-    if file.filename == "":
-        return render_template(
-            "index.html",
-            error="No image selected."
-        )
-
     try:
+
+        # Check File
+        if "file" not in request.files:
+
+            return render_template(
+                "index.html",
+                error="Please upload an image."
+            )
+
+        file = request.files["file"]
+
+        if file.filename == "":
+
+            return render_template(
+                "index.html",
+                error="No image selected."
+            )
 
         # Read Image
         image = Image.open(file).convert("RGB")
@@ -103,8 +130,11 @@ def predict():
         # Resize Image
         image = image.resize((224, 224))
 
-        # Convert into NumPy Array
-        image = np.asarray(image, dtype=np.float32)
+        # Convert into Array
+        image = np.asarray(
+            image,
+            dtype=np.float32
+        )
 
         # Add Batch Dimension
         image = np.expand_dims(image, axis=0)
@@ -112,20 +142,30 @@ def predict():
         # Convert to Tensor
         image = tf.convert_to_tensor(image)
 
-        # Fast Prediction
-        prediction = fast_predict(image)
+        # Load Model
+        loaded_model = load_model()
 
-        # Convert Prediction to NumPy
+        # Prediction
+        prediction = loaded_model(
+            image,
+            training=False
+        )
+
+        # Convert to NumPy
         prediction = prediction.numpy()[0]
 
-        # Get Highest Probability
-        index = np.argmax(prediction)
+        # Get Highest Prediction
+        index = int(np.argmax(prediction))
 
         result = class_names[index]
 
         confidence = round(
-            float(prediction[index]) * 100, 2
+            float(prediction[index]) * 100,
+            2
         )
+
+        print("Prediction:", result)
+        print("Confidence:", confidence)
 
         return render_template(
             "index.html",
@@ -139,12 +179,12 @@ def predict():
 
         return render_template(
             "index.html",
-            error="Unable to process this image. Please upload a valid image."
+            error="Prediction failed. Please try another image."
         )
 
 
 # ==========================================
-# ERROR HANDLING
+# FILE SIZE ERROR
 # ==========================================
 
 @app.errorhandler(413)
@@ -154,6 +194,19 @@ def file_too_large(error):
         "index.html",
         error="Image size must be below 10 MB."
     ), 413
+
+
+# ==========================================
+# APPLICATION ERROR
+# ==========================================
+
+@app.errorhandler(500)
+def internal_error(error):
+
+    return render_template(
+        "index.html",
+        error="Something went wrong. Please try again."
+    ), 500
 
 
 # ==========================================
@@ -167,4 +220,5 @@ if __name__ == "__main__":
         port=int(os.environ.get("PORT", 5000)),
         debug=False
     )
+
 
