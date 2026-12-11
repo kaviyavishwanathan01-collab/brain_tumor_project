@@ -20,7 +20,6 @@ from flask import Flask, render_template, request
 import tensorflow as tf
 import numpy as np
 from PIL import Image
-from threading import Lock
 
 
 # ==========================================
@@ -30,14 +29,6 @@ from threading import Lock
 app = Flask(__name__)
 
 app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
-
-
-# ==========================================
-# TENSORFLOW SETTINGS
-# ==========================================
-
-tf.config.threading.set_intra_op_parallelism_threads(1)
-tf.config.threading.set_inter_op_parallelism_threads(1)
 
 
 # ==========================================
@@ -56,36 +47,19 @@ class_names = [
     "Pituitary"
 ]
 
-# Model will load only when prediction is requested
-model = None
-
-model_lock = Lock()
-
 
 # ==========================================
 # LOAD MODEL
 # ==========================================
 
-def load_model():
+print("Loading Brain Tumor Model...")
 
-    global model
+model = tf.keras.models.load_model(
+    MODEL_PATH,
+    compile=False
+)
 
-    if model is None:
-
-        with model_lock:
-
-            if model is None:
-
-                print("Loading Brain Tumor Model...")
-
-                model = tf.keras.models.load_model(
-                    MODEL_PATH,
-                    compile=False
-                )
-
-                print("Model Loaded Successfully!")
-
-    return model
+print("Brain Tumor Model Loaded Successfully!")
 
 
 # ==========================================
@@ -142,11 +116,8 @@ def predict():
         # Convert to Tensor
         image = tf.convert_to_tensor(image)
 
-        # Load Model
-        loaded_model = load_model()
-
         # Prediction
-        prediction = loaded_model(
+        prediction = model(
             image,
             training=False
         )
@@ -220,5 +191,3 @@ if __name__ == "__main__":
         port=int(os.environ.get("PORT", 5000)),
         debug=False
     )
-
-
